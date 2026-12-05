@@ -1,0 +1,6 @@
+{
+  "name": "GastronomaOps — Gestión de Contratos de Alimentación",
+  "description": "Plataforma operativa y financiera para la administración de contratos de alimentación institucional, producción diaria, recetas, inventarios, costos, dotación y facturación.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
