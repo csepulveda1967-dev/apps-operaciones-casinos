@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Building2,
   Calculator,
   ChefHat,
   ChevronDown,
   ChevronRight,
+  Database,
   Edit2,
   FolderPlus,
   Layers,
@@ -19,6 +21,7 @@ import {
   Plato,
   Receta,
   RecetaIngrediente,
+  Sede,
   SegmentoCliente,
   TipoDeServicio,
 } from '../../types/domain';
@@ -37,6 +40,10 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 interface MenusRecetasModuleProps {
   db: AppDatabase;
   onUpdateDb: (updater: (prev: AppDatabase) => AppDatabase) => void;
+  sedes?: Sede[];
+  activeCasinoId?: string;
+  onSelectCasino?: (casinoId: string) => void;
+  onOpenCasinosManager?: () => void;
 }
 
 const DEFAULT_CATEGORIAS: CategoriaPlato[] = [
@@ -78,7 +85,14 @@ interface PlatoRow {
   costoPlato: number;
 }
 
-export const MenusRecetasModule: React.FC<MenusRecetasModuleProps> = ({ db, onUpdateDb }) => {
+export const MenusRecetasModule: React.FC<MenusRecetasModuleProps> = ({
+  db,
+  onUpdateDb,
+  sedes,
+  activeCasinoId,
+  onSelectCasino,
+  onOpenCasinosManager,
+}) => {
   const [activeTab, setActiveTab] = useState<'calculadora' | 'recetas' | 'ciclo'>('calculadora');
   const [search, setSearch] = useState('');
   const [servicioFilter, setServicioFilter] = useState('Todos');
@@ -830,8 +844,55 @@ export const MenusRecetasModule: React.FC<MenusRecetasModuleProps> = ({ db, onUp
     return days;
   }, [db.ciclosMenu, selectedContratoId, selectedSemana]);
 
+  const casinoList = sedes && sedes.length > 0 ? sedes : db.sedes;
+  const currentCasino =
+    casinoList.find((s) => s.id === activeCasinoId) || casinoList[0];
+
   return (
     <div className="space-y-5">
+      {/* Barra de Base de Datos de Menús por Casino */}
+      {casinoList.length > 0 && onSelectCasino && (
+        <div className="bg-teal-50/70 border border-teal-200 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Building2 className="w-4 h-4 text-teal-700 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-teal-950 truncate">
+                Base de datos de menús y recetas: {currentCasino?.nombre || 'Casino'}
+              </p>
+              <p className="text-[11px] text-teal-800/80">
+                {db.platos.length} platos · {categoriasDisponibles.length} categorías ·{' '}
+                {db.menusCompuestos.length} menús armados independientes para esta sede
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              aria-label="Cambiar base de datos de casino en menús"
+              value={currentCasino?.id || ''}
+              onChange={(e) => onSelectCasino(e.target.value)}
+              className="px-3 py-1.5 min-h-[38px] text-xs font-medium text-slate-900 bg-white border border-teal-300 rounded-lg"
+            >
+              {casinoList.map((s) => (
+                <option key={s.id} value={s.id}>
+                  Casino: {s.nombre}
+                </option>
+              ))}
+            </select>
+            {onOpenCasinosManager && (
+              <button
+                type="button"
+                onClick={onOpenCasinosManager}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-medium text-teal-900 bg-white border border-teal-300 rounded-lg hover:bg-teal-100/60 whitespace-nowrap"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>Copiar / BD Casinos</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Encabezado Calculadora de Recetas & Costeo de Menús (siguiendo referencia visual) */}
       <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="min-w-0">
@@ -1545,20 +1606,26 @@ export const MenusRecetasModule: React.FC<MenusRecetasModuleProps> = ({ db, onUp
       {activeTab === 'ciclo' && (
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <select
-              value={selectedContratoId}
-              onChange={(e) => setSelectedContratoId(e.target.value)}
-              className="px-3 py-2 min-h-[40px] text-sm border border-slate-200 rounded-lg bg-white"
-            >
-              {db.contratos.map((c) => {
-                const cl = db.clientes.find((x) => x.id === c.clienteId);
-                return (
-                  <option key={c.id} value={c.id}>
-                    {c.codigo} — {cl?.razonSocial}
-                  </option>
-                );
-              })}
-            </select>
+            {db.contratos.length === 0 ? (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Este casino aún no tiene contratos vinculados. Crea un contrato para esta sede en el módulo Contratos para asignar su menú cíclico.
+              </p>
+            ) : (
+              <select
+                value={selectedContratoId}
+                onChange={(e) => setSelectedContratoId(e.target.value)}
+                className="px-3 py-2 min-h-[40px] text-sm border border-slate-200 rounded-lg bg-white"
+              >
+                {db.contratos.map((c) => {
+                  const cl = db.clientes.find((x) => x.id === c.clienteId);
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {c.codigo} — {cl?.razonSocial}
+                    </option>
+                  );
+                })}
+              </select>
+            )}
 
             <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start">
               {[1, 2].map((sem) => (

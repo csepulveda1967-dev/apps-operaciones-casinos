@@ -1,5 +1,6 @@
 import { AppDatabase } from '../types/domain';
 import { createSeedDatabase } from './seedData';
+import { hydrateCasinosData } from './casinoDb';
 
 const STORAGE_KEY = 'cateringops_db_v1';
 
@@ -27,20 +28,23 @@ export const dataService = {
         !parsed.menusCompuestos ||
         !parsed.proveedores ||
         !parsed.categoriasPlato ||
-        !parsed.inventariosSemanales
+        !parsed.inventariosSemanales ||
+        !parsed.casinosData
       ) {
         const seed = createSeedDatabase();
-        const hydrated: AppDatabase = {
+        const hydrated = hydrateCasinosData({
           ...(parsed as AppDatabase),
           menusCompuestos: parsed.menusCompuestos || seed.menusCompuestos,
           proveedores: parsed.proveedores || seed.proveedores,
           categoriasPlato: parsed.categoriasPlato || seed.categoriasPlato,
           inventariosSemanales: parsed.inventariosSemanales || seed.inventariosSemanales,
-        };
+          casinosData: parsed.casinosData || seed.casinosData,
+          activeCasinoId: parsed.activeCasinoId || seed.activeCasinoId,
+        });
         this.saveDatabase(hydrated);
         return hydrated;
       }
-      return parsed as AppDatabase;
+      return hydrateCasinosData(parsed as AppDatabase);
     } catch {
       const seed = createSeedDatabase();
       return seed;

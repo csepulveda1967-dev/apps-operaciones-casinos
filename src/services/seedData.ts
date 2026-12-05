@@ -1,6 +1,7 @@
 import {
   AppDatabase,
   Asistencia,
+  CasinoDatabase,
   CicloDeMenu,
   Cliente,
   Compra,
@@ -1067,22 +1068,308 @@ export function createSeedDatabase(): AppDatabase {
     });
   });
 
+  // Particionar base de datos independiente por cada casino (misma empresa, menús e inventarios propios)
+  const casinoConfigs: Record<
+    string,
+    {
+      stockMult: number;
+      priceMult: number;
+      excludedPlatos: string[];
+      extraCategorias?: string[];
+      signaturePlato: {
+        plato: Plato;
+        receta: Receta;
+      };
+    }
+  > = {
+    'sed-1': {
+      stockMult: 1.45,
+      priceMult: 1.04,
+      excludedPlatos: ['plt-12'],
+      extraCategorias: ['Turno Noche Faena'],
+      signaturePlato: {
+        plato: {
+          id: 'plt-c1-sig',
+          codigo: 'MIN-01',
+          nombre: 'Cazuela de vacuno cordillerana con choclo y zapallo',
+          categoria: 'Sopas',
+          tipoServicio: 'Almuerzo',
+          porcentajeMerma: 8,
+          activo: true,
+        },
+        receta: {
+          id: 'rec-c1-sig',
+          platoId: 'plt-c1-sig',
+          rendimientoRaciones: 1,
+          tiempoPreparacionMin: 75,
+          instrucciones: 'Cocer presa de vacuno con papa, zanahoria, cebolla y arroz en caldo sustancioso.',
+          ingredientes: [
+            { insumoId: 'ins-2', gramajePorRacion: 200 },
+            { insumoId: 'ins-10', gramajePorRacion: 160 },
+            { insumoId: 'ins-14', gramajePorRacion: 70 },
+            { insumoId: 'ins-13', gramajePorRacion: 45 },
+            { insumoId: 'ins-6', gramajePorRacion: 35 },
+          ],
+        },
+      },
+    },
+    'sed-2': {
+      stockMult: 1.05,
+      priceMult: 1.06,
+      excludedPlatos: ['plt-5', 'plt-17'],
+      signaturePlato: {
+        plato: {
+          id: 'plt-c2-sig',
+          codigo: 'SAL-02',
+          nombre: 'Charquicán minero con huevo pochado',
+          categoria: 'Platos principales',
+          tipoServicio: 'Cena',
+          porcentajeMerma: 7,
+          activo: true,
+        },
+        receta: {
+          id: 'rec-c2-sig',
+          platoId: 'plt-c2-sig',
+          rendimientoRaciones: 1,
+          tiempoPreparacionMin: 55,
+          instrucciones: 'Guisar carne picada con papa, zanahoria y cebolla molida; coronar con huevo.',
+          ingredientes: [
+            { insumoId: 'ins-2', gramajePorRacion: 150 },
+            { insumoId: 'ins-10', gramajePorRacion: 210 },
+            { insumoId: 'ins-14', gramajePorRacion: 60 },
+            { insumoId: 'ins-13', gramajePorRacion: 45 },
+            { insumoId: 'ins-5', gramajePorRacion: 1 },
+          ],
+        },
+      },
+    },
+    'sed-3': {
+      stockMult: 1.15,
+      priceMult: 1.0,
+      excludedPlatos: ['plt-2', 'plt-11'],
+      extraCategorias: ['Régimen Blando / Hiposódico'],
+      signaturePlato: {
+        plato: {
+          id: 'plt-c3-sig',
+          codigo: 'CLI-01',
+          nombre: 'Pechuga al vapor con puré de papa hiposódico',
+          categoria: 'Régimen Blando / Hiposódico',
+          tipoServicio: 'Almuerzo',
+          porcentajeMerma: 6,
+          activo: true,
+        },
+        receta: {
+          id: 'rec-c3-sig',
+          platoId: 'plt-c3-sig',
+          rendimientoRaciones: 1,
+          tiempoPreparacionMin: 40,
+          instrucciones: 'Cocción controlada al vapor sin sal añadida; puré suave con leche fluida.',
+          ingredientes: [
+            { insumoId: 'ins-1', gramajePorRacion: 170 },
+            { insumoId: 'ins-10', gramajePorRacion: 200 },
+            { insumoId: 'ins-16', gramajePorRacion: 60 },
+            { insumoId: 'ins-14', gramajePorRacion: 40 },
+          ],
+        },
+      },
+    },
+    'sed-4': {
+      stockMult: 0.9,
+      priceMult: 0.97,
+      excludedPlatos: ['plt-5', 'plt-6', 'plt-7', 'plt-8'],
+      signaturePlato: {
+        plato: {
+          id: 'plt-c4-sig',
+          codigo: 'EDU-01',
+          nombre: 'Bowl universitario de pollo salteado y arroz graneado',
+          categoria: 'Almuerzos',
+          tipoServicio: 'Almuerzo',
+          porcentajeMerma: 6,
+          activo: true,
+        },
+        receta: {
+          id: 'rec-c4-sig',
+          platoId: 'plt-c4-sig',
+          rendimientoRaciones: 1,
+          tiempoPreparacionMin: 35,
+          instrucciones: 'Saltear cubos de pollo con zanahoria y servir sobre arroz con ensalada.',
+          ingredientes: [
+            { insumoId: 'ins-1', gramajePorRacion: 165 },
+            { insumoId: 'ins-6', gramajePorRacion: 120 },
+            { insumoId: 'ins-14', gramajePorRacion: 55 },
+            { insumoId: 'ins-12', gramajePorRacion: 0.25 },
+            { insumoId: 'ins-9', gramajePorRacion: 12 },
+          ],
+        },
+      },
+    },
+    'sed-5': {
+      stockMult: 0.78,
+      priceMult: 1.03,
+      excludedPlatos: ['plt-3', 'plt-6', 'plt-7', 'plt-8', 'plt-11'],
+      extraCategorias: ['Línea Ejecutiva'],
+      signaturePlato: {
+        plato: {
+          id: 'plt-c5-sig',
+          codigo: 'COR-01',
+          nombre: 'Salmón grillado con mix de ensaladas y crutones',
+          categoria: 'Línea Ejecutiva',
+          tipoServicio: 'Almuerzo',
+          porcentajeMerma: 7,
+          activo: true,
+        },
+        receta: {
+          id: 'rec-c5-sig',
+          platoId: 'plt-c5-sig',
+          rendimientoRaciones: 1,
+          tiempoPreparacionMin: 30,
+          instrucciones: 'Grillar salmón a punto y servir sobre mix de lechuga y tomate.',
+          ingredientes: [
+            { insumoId: 'ins-3', gramajePorRacion: 200 },
+            { insumoId: 'ins-12', gramajePorRacion: 0.45 },
+            { insumoId: 'ins-11', gramajePorRacion: 95 },
+            { insumoId: 'ins-9', gramajePorRacion: 15 },
+          ],
+        },
+      },
+    },
+    'sed-6': {
+      stockMult: 0.68,
+      priceMult: 0.99,
+      excludedPlatos: ['plt-5', 'plt-6', 'plt-7', 'plt-8', 'plt-9', 'plt-10', 'plt-15'],
+      signaturePlato: {
+        plato: {
+          id: 'plt-c6-sig',
+          codigo: 'LOG-01',
+          nombre: 'Churrasco de posta a la plancha con arroz y tomate',
+          categoria: 'Platos extras',
+          tipoServicio: 'Almuerzo',
+          porcentajeMerma: 7,
+          activo: true,
+        },
+        receta: {
+          id: 'rec-c6-sig',
+          platoId: 'plt-c6-sig',
+          rendimientoRaciones: 1,
+          tiempoPreparacionMin: 30,
+          instrucciones: 'Sellar láminas de posta negra en plancha y acompañar con arroz graneado.',
+          ingredientes: [
+            { insumoId: 'ins-2', gramajePorRacion: 175 },
+            { insumoId: 'ins-6', gramajePorRacion: 110 },
+            { insumoId: 'ins-11', gramajePorRacion: 90 },
+            { insumoId: 'ins-9', gramajePorRacion: 14 },
+          ],
+        },
+      },
+    },
+  };
+
+  const casinosData: Record<string, CasinoDatabase> = {};
+  sedes.forEach((sede, sIdx) => {
+    const cfg = casinoConfigs[sede.id] || {
+      stockMult: 1,
+      priceMult: 1,
+      excludedPlatos: [],
+      signaturePlato: {
+        plato: platos[0],
+        receta: recetas[0],
+      },
+    };
+    const contratoIdsSede = new Set(
+      contratos.filter((c) => c.sedeId === sede.id).map((c) => c.id)
+    );
+
+    const insumosCasino: Insumo[] = insumos.map((ins, iIdx) => {
+      const factorStock = cfg.stockMult * (0.85 + ((sIdx + iIdx) % 4) * 0.12);
+      const stockActual = Math.round(ins.stockActual * factorStock * 10) / 10;
+      const stockMinimo = Math.round(ins.stockMinimo * cfg.stockMult);
+      const consumoTeoricoMes = Math.round(ins.consumoTeoricoMes * cfg.stockMult * 0.28);
+      const consumoRealMes = Math.round(
+        consumoTeoricoMes * (1 + (((sIdx + iIdx) % 5 === 0 ? 0.08 : 0.025)))
+      );
+      return {
+        ...ins,
+        precioUnitario: Math.round(ins.precioUnitario * cfg.priceMult),
+        stockActual,
+        stockMinimo,
+        consumoTeoricoMes,
+        consumoRealMes,
+      };
+    });
+
+    const excluded = new Set(cfg.excludedPlatos);
+    const platosCasino: Plato[] = [
+      cfg.signaturePlato.plato,
+      ...platos.filter((p) => !excluded.has(p.id)).map((p) => ({ ...p })),
+    ];
+    const platoIdsCasino = new Set(platosCasino.map((p) => p.id));
+    const recetasCasino: Receta[] = [
+      cfg.signaturePlato.receta,
+      ...recetas
+        .filter((r) => platoIdsCasino.has(r.platoId))
+        .map((r) => ({ ...r, ingredientes: r.ingredientes.map((ing) => ({ ...ing })) })),
+    ];
+
+    const catsCasino = Array.from(
+      new Set([
+        ...categoriasPlato,
+        ...(cfg.extraCategorias || []),
+        ...platosCasino.map((p) => p.categoria),
+      ])
+    );
+
+    const menusCasino = menusCompuestos
+      .filter((m) => m.segmentoObjetivo === 'General' || m.platoIds.every((pid) => platoIdsCasino.has(pid)))
+      .map((m) => ({
+        ...m,
+        platoIds: m.platoIds.filter((pid) => platoIdsCasino.has(pid)),
+        costoIndirectoRacion: Math.round(
+          (sede.costoEnergiaMensual + sede.costoLogisticaMensual) /
+            Math.max(sede.capacidadComedor * 20, 1200)
+        ),
+      }))
+      .filter((m) => m.platoIds.length > 0);
+
+    const comprasCasino = compras.filter((c) => c.sedeId === sede.id);
+    const movimientosCasino = movimientosStock.filter((m) => m.sedeId === sede.id);
+    const invSemanalesCasino = inventariosSemanales.filter((inv) => inv.sedeId === sede.id);
+    const ciclosCasino = ciclosMenu.filter((cm) => contratoIdsSede.has(cm.contratoId));
+
+    casinosData[sede.id] = {
+      casinoId: sede.id,
+      insumos: insumosCasino,
+      categoriasPlato: catsCasino,
+      platos: platosCasino,
+      recetas: recetasCasino,
+      menusCompuestos: menusCasino,
+      ciclosMenu: ciclosCasino,
+      compras: comprasCasino,
+      movimientosStock: movimientosCasino,
+      inventariosSemanales: invSemanalesCasino,
+    };
+  });
+
+  const activeCasinoId = sedes[0].id;
+  const activeCasino = casinosData[activeCasinoId];
+
   // Construimos base parcial para calcular exactamente las liquidaciones de 2 meses usando la fórmula real
   const baseDb: AppDatabase = {
+    activeCasinoId,
+    casinosData,
     clientes,
     sedes,
     contratos,
     tarifarios,
-    insumos,
+    insumos: activeCasino.insumos,
     proveedores,
-    categoriasPlato,
-    platos,
-    recetas,
-    ciclosMenu,
-    menusCompuestos,
-    compras,
-    movimientosStock,
-    inventariosSemanales,
+    categoriasPlato: activeCasino.categoriasPlato,
+    platos: activeCasino.platos,
+    recetas: activeCasino.recetas,
+    ciclosMenu: activeCasino.ciclosMenu,
+    menusCompuestos: activeCasino.menusCompuestos,
+    compras: activeCasino.compras,
+    movimientosStock: activeCasino.movimientosStock,
+    inventariosSemanales: activeCasino.inventariosSemanales,
     producciones,
     racionesServidas,
     mermas,

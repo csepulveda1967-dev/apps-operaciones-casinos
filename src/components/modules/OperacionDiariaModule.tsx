@@ -8,6 +8,7 @@ import {
   TipoDeServicio,
 } from '../../types/domain';
 import { getLocalTodayISO } from '../../services/calculations';
+import { getCasinoDb, updateCasinoSlice } from '../../services/casinoDb';
 import { formatCurrency, formatDateCL, formatNumber, formatPercent } from '../../config/currency';
 import { dataService } from '../../services/dataService';
 import { ColumnDef, DataTable } from '../ui/DataTable';
@@ -84,7 +85,10 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
         const racion = db.racionesServidas.find((r) => r.produccionId === produccion.id);
         const sede = db.sedes.find((s) => s.id === produccion.sedeId);
         const contrato = db.contratos.find((c) => c.id === produccion.contratoId);
-        const plato = db.platos.find((pl) => pl.id === produccion.platoId);
+        const casinoDb = getCasinoDb(db, produccion.sedeId);
+        const plato =
+          casinoDb.platos.find((pl) => pl.id === produccion.platoId) ||
+          db.platos.find((pl) => pl.id === produccion.platoId);
         const serv = racion?.racionesServidas ?? 0;
         return {
           produccion,
@@ -107,6 +111,19 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
       });
   }, [db, selectedFecha, selectedSedeId, search]);
 
+  const opSelectedContrato = db.contratos.find((c) => c.id === opForm.contratoId);
+  const opCasinoPlatos = useMemo(() => {
+    if (!opSelectedContrato) return db.platos;
+    const cPlatos = getCasinoDb(db, opSelectedContrato.sedeId).platos;
+    return cPlatos.length > 0 ? cPlatos : db.platos;
+  }, [db, opSelectedContrato]);
+
+  const mermaCasinoInsumos = useMemo(() => {
+    if (!mermaForm.sedeId) return db.insumos;
+    const cInsumos = getCasinoDb(db, mermaForm.sedeId).insumos;
+    return cInsumos.length > 0 ? cInsumos : db.insumos;
+  }, [db, mermaForm.sedeId]);
+
   const mermasDelDia = useMemo(() => {
     return db.mermas.filter(
       (m) =>
@@ -127,15 +144,18 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
 
   const openNewOperacion = () => {
     setEditingProdId(null);
-    const defaultContrato =
+    const defaultContratoObj =
       selectedSedeId !== 'Todas'
-        ? db.contratos.find((c) => c.sedeId === selectedSedeId)?.id || db.contratos[0]?.id || ''
-        : db.contratos[0]?.id || '';
+        ? db.contratos.find((c) => c.sedeId === selectedSedeId) || db.contratos[0]
+        : db.contratos[0];
+    const defaultPlatos = defaultContratoObj
+      ? getCasinoDb(db, defaultContratoObj.sedeId).platos
+      : db.platos;
     setOpForm({
       fecha: selectedFecha,
-      contratoId: defaultContrato,
+      contratoId: defaultContratoObj?.id || '',
       tipoServicio: 'Almuerzo',
-      platoId: db.platos[0]?.id || '',
+      platoId: defaultPlatos[0]?.id || db.platos[0]?.id || '',
       racionesPlanificadas: 160,
       racionesProducidas: 160,
       racionesServidas: 155,
@@ -241,7 +261,10 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
       setMermaError('Sede y cantidad mayor a 0 son obligatorios.');
       return;
     }
-    const insumo = db.insumos.find((i) => i.id === mermaForm.insumoId);
+    const casinoInsumos = getCasinoDb(db, mermaForm.sedeId).insumos;
+    const insumo =
+      casinoInsumos.find((i) => i.id === mermaForm.insumoId) ||
+      db.insumos.find((i) => i.id === mermaForm.insumoId);
     const costoEstimado = insumo
       ? Math.round(insumo.precioUnitario * mermaForm.cantidadKgOUn)
       : Math.round(mermaForm.cantidadKgOUn * 3500);
@@ -260,25 +283,29 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
       observacion: mermaForm.observacion.trim() || 'Registro operativo diario',
     };
 
-    onUpdateDb((prev) => ({
-      ...prev,
-      mermas: [mermaObj, ...prev.mermas],
-      movimientosStock: insumo
-        ? [
-            {
-              id: dataService.generateId('mov'),
-              fecha: mermaForm.fecha,
-              insumoId: insumo.id,
-              sedeId: mermaForm.sedeId,
-              tipo: 'Merma',
-              cantidad: Number(mermaForm.cantidadKgOUn),
-              motivo: `Merma: ${mermaForm.causa}`,
-              referencia: mermaObj.id,
-            },
-            ...prev.movimientosStock,
-          ]
-        : prev.movimientosStock,
-    }));
+    onUpdateDb((prev) => {
+      const nextWithMerma: AppDatabase = {
+        ...prev,
+        mermas: [mermaObj, ...prev.mermas],
+      };
+      if (!insumo) return nextWithMerma;
+      return updateCasinoSlice(nextWithMerma, mermaForm.sedeId, (proj) => ({
+        ...proj,
+        movimientosStock: [
+          {
+            id: dataService.generateId('mov'),
+            fecha: mermaForm.fecha,
+            insumoId: insumo.id,
+            sedeId: mermaForm.sedeId,
+            tipo: 'Merma',
+            cantidad: Number(mermaForm.cantidadKgOUn),
+            motivo: `Merma: ${mermaForm.causa}`,
+            referencia: mermaObj.id,
+          },
+          ...proj.movimientosStock,
+        ],
+      }));
+    });
 
     setMermaModalOpen(false);
   };
@@ -420,10 +447,13 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
             type="button"
             onClick={() => {
               setMermaError('');
+              const targetSedeId = selectedSedeId !== 'Todas' ? selectedSedeId : db.sedes[0]?.id || '';
+              const cInsumos = targetSedeId ? getCasinoDb(db, targetSedeId).insumos : db.insumos;
               setMermaForm((prev) => ({
                 ...prev,
                 fecha: selectedFecha,
-                sedeId: selectedSedeId !== 'Todas' ? selectedSedeId : db.sedes[0]?.id || '',
+                sedeId: targetSedeId,
+                insumoId: cInsumos[0]?.id || prev.insumoId,
               }));
               setMermaModalOpen(true);
             }}
@@ -498,7 +528,10 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
           <div className="divide-y divide-slate-100">
             {mermasDelDia.map((m) => {
               const sede = db.sedes.find((s) => s.id === m.sedeId);
-              const ins = db.insumos.find((i) => i.id === m.insumoId);
+              const casinoInsumos = getCasinoDb(db, m.sedeId).insumos;
+              const ins =
+                casinoInsumos.find((i) => i.id === m.insumoId) ||
+                db.insumos.find((i) => i.id === m.insumoId);
               return (
                 <div key={m.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div>
@@ -551,7 +584,18 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
               <label className="block text-xs font-medium text-slate-700 mb-1">Contrato / Sede *</label>
               <select
                 value={opForm.contratoId}
-                onChange={(e) => setOpForm({ ...opForm, contratoId: e.target.value })}
+                onChange={(e) => {
+                  const nextContratoId = e.target.value;
+                  const nextContrato = db.contratos.find((c) => c.id === nextContratoId);
+                  const nextPlatos = nextContrato
+                    ? getCasinoDb(db, nextContrato.sedeId).platos
+                    : db.platos;
+                  setOpForm({
+                    ...opForm,
+                    contratoId: nextContratoId,
+                    platoId: nextPlatos[0]?.id || opForm.platoId,
+                  });
+                }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
                 {db.contratos.map((c) => {
@@ -583,13 +627,15 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Plato principal *</label>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Plato principal (carta del casino) *
+            </label>
             <select
               value={opForm.platoId}
               onChange={(e) => setOpForm({ ...opForm, platoId: e.target.value })}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
             >
-              {db.platos.map((pl) => (
+              {opCasinoPlatos.map((pl) => (
                 <option key={pl.id} value={pl.id}>
                   {pl.codigo} — {pl.nombre}
                 </option>
@@ -716,10 +762,18 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Sede *</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Sede / Casino *</label>
               <select
                 value={mermaForm.sedeId}
-                onChange={(e) => setMermaForm({ ...mermaForm, sedeId: e.target.value })}
+                onChange={(e) => {
+                  const nextSedeId = e.target.value;
+                  const nextInsumos = getCasinoDb(db, nextSedeId).insumos;
+                  setMermaForm({
+                    ...mermaForm,
+                    sedeId: nextSedeId,
+                    insumoId: nextInsumos[0]?.id || mermaForm.insumoId,
+                  });
+                }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
                 {db.sedes.map((s) => (
@@ -738,7 +792,7 @@ export const OperacionDiariaModule: React.FC<OperacionDiariaModuleProps> = ({
                 onChange={(e) => setMermaForm({ ...mermaForm, insumoId: e.target.value })}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
-                {db.insumos.map((i) => (
+                {mermaCasinoInsumos.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.nombre} ({i.unidad})
                   </option>

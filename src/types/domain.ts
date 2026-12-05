@@ -302,7 +302,22 @@ export type NavSectionId =
   | 'facturacion'
   | 'reportes';
 
+export interface CasinoDatabase {
+  casinoId: string; // Sede['id']
+  insumos: Insumo[];
+  categoriasPlato: string[];
+  platos: Plato[];
+  recetas: Receta[];
+  menusCompuestos: MenuCompuesto[];
+  ciclosMenu: CicloDeMenu[];
+  compras: Compra[];
+  movimientosStock: MovimientoStock[];
+  inventariosSemanales: InventarioSemanal[];
+}
+
 export interface AppDatabase {
+  activeCasinoId?: string;
+  casinosData?: Record<string, CasinoDatabase>;
   clientes: Cliente[];
   sedes: Sede[];
   contratos: Contrato[];

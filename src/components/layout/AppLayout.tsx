@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import {
   BarChart3,
   BookOpen,
+  Building2,
   Calculator,
   ClipboardCheck,
+  Database,
   FileSpreadsheet,
   FileText,
   HelpCircle,
@@ -15,7 +17,7 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react';
-import { NavSectionId } from '../../types/domain';
+import { NavSectionId, Sede } from '../../types/domain';
 import { GLOBAL_CURRENCY_CONFIG } from '../../config/currency';
 
 export interface NavItem {
@@ -40,6 +42,11 @@ interface AppLayoutProps {
   activeSection: NavSectionId;
   onSelectSection: (section: NavSectionId) => void;
   alertCount: number;
+  sedes: Sede[];
+  activeCasinoId: string;
+  viewScope: 'empresa' | 'casino';
+  onChangeScopeSelection: (value: string) => void;
+  onOpenCasinosManager: () => void;
   onOpenHelp: () => void;
   onRequestReset: () => void;
   children: React.ReactNode;
@@ -49,6 +56,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   activeSection,
   onSelectSection,
   alertCount,
+  sedes,
+  activeCasinoId,
+  viewScope,
+  onChangeScopeSelection,
+  onOpenCasinosManager,
   onOpenHelp,
   onRequestReset,
   children,
@@ -56,6 +68,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const activeItem = NAV_ITEMS.find((item) => item.id === activeSection) || NAV_ITEMS[0];
+  const activeSede = sedes.find((s) => s.id === activeCasinoId) || sedes[0];
+  const selectValue = viewScope === 'empresa' ? '__empresa__' : activeCasinoId;
 
   const handleNavClick = (id: NavSectionId) => {
     onSelectSection(id);
@@ -65,9 +79,16 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const renderNavContent = () => (
     <div className="flex flex-col h-full">
       <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <span className="text-lg font-bold tracking-tight text-slate-900 font-display whitespace-nowrap">
-          CateringOps
-        </span>
+        <div className="min-w-0">
+          <span className="text-lg font-bold tracking-tight text-slate-900 font-display whitespace-nowrap block">
+            CateringOps
+          </span>
+          <span className="text-[11px] text-slate-500 truncate block">
+            {viewScope === 'empresa'
+              ? `Empresa · ${sedes.length} casinos`
+              : `BD: ${activeSede?.nombre || 'Casino'}`}
+          </span>
+        </div>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
@@ -112,6 +133,17 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       </nav>
 
       <div className="p-3 border-t border-slate-200 space-y-1.5 bg-slate-50/60">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onOpenCasinosManager();
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-teal-900 bg-teal-50/80 border border-teal-200 hover:bg-teal-100 transition-colors text-left"
+        >
+          <Database className="w-4 h-4 text-teal-700 shrink-0" />
+          <span className="truncate">BD por casino ({sedes.length})</span>
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -161,7 +193,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       {/* Main viewport */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-6 py-3">
-          <div className="max-w-[1320px] mx-auto flex items-center justify-between gap-4">
+          <div className="max-w-[1320px] mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -184,9 +216,42 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-              <span className="hidden md:inline text-xs text-slate-500 font-mono-num whitespace-nowrap">
-                Moneda: {GLOBAL_CURRENCY_CONFIG.code}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* Selector de Base de Datos por Casino / Empresa */}
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex items-center">
+                  <Building2 className="w-3.5 h-3.5 text-teal-700 absolute left-2.5 pointer-events-none" />
+                  <select
+                    aria-label="Seleccionar base de datos de casino o vista empresa"
+                    value={selectValue}
+                    onChange={(e) => onChangeScopeSelection(e.target.value)}
+                    className="pl-8 pr-3 py-1.5 min-h-[38px] text-xs font-medium text-slate-800 bg-teal-50/70 border border-teal-200 rounded-lg hover:bg-teal-50 max-w-[205px] sm:max-w-[250px] truncate"
+                  >
+                    <option value="__empresa__">
+                      Empresa (Todos · {sedes.length} casinos)
+                    </option>
+                    <optgroup label="Base de datos individual por casino">
+                      {sedes.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          Casino: {s.nombre}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenCasinosManager}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] text-xs font-medium text-teal-800 bg-white border border-teal-300 rounded-lg hover:bg-teal-50 transition-colors whitespace-nowrap"
+                  title="Administrar bases de datos por casino"
+                >
+                  <Database className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">BD Casinos</span>
+                </button>
+              </div>
+
+              <span className="hidden xl:inline text-xs text-slate-500 font-mono-num whitespace-nowrap">
+                {GLOBAL_CURRENCY_CONFIG.code}
               </span>
               <button
                 type="button"
@@ -194,8 +259,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
               >
                 <HelpCircle className="w-3.5 h-3.5 text-slate-500" />
-                <span className="hidden sm:inline">Ayuda y supuestos</span>
-                <span className="sm:hidden">Ayuda</span>
+                <span className="hidden sm:inline">Ayuda</span>
               </button>
               <button
                 type="button"
@@ -204,7 +268,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 title="Restaurar datos de ejemplo"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-slate-600" />
-                <span className="hidden sm:inline">Restaurar demo</span>
+                <span className="hidden sm:inline">Restaurar</span>
               </button>
             </div>
           </div>

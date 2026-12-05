@@ -361,13 +361,17 @@ export function analizarRentabilidadContratos(
   periodoYYYYMM: string = getLocalMonthISO(),
   refISO: string = getLocalTodayISO()
 ): RentabilidadContrato[] {
-  const insumosMap = new Map(db.insumos.map((i) => [i.id, i]));
-  const recetasMap = new Map(db.recetas.map((r) => [r.platoId, r]));
-  const platosMap = new Map(db.platos.map((p) => [p.id, p]));
+  const globalInsumosMap = new Map(db.insumos.map((i) => [i.id, i]));
+  const globalRecetasMap = new Map(db.recetas.map((r) => [r.platoId, r]));
+  const globalPlatosMap = new Map(db.platos.map((p) => [p.id, p]));
 
   return db.contratos.map((contrato) => {
     const cliente = db.clientes.find((c) => c.id === contrato.clienteId);
     const sede = db.sedes.find((s) => s.id === contrato.sedeId);
+    const cData = db.casinosData?.[contrato.sedeId];
+    const insumosMap = cData ? new Map(cData.insumos.map((i) => [i.id, i])) : globalInsumosMap;
+    const recetasMap = cData ? new Map(cData.recetas.map((r) => [r.platoId, r])) : globalRecetasMap;
+    const platosMap = cData ? new Map(cData.platos.map((p) => [p.id, p])) : globalPlatosMap;
 
     // Si en el mes actual hay pocos días transcurridos (ej. día 4), usamos los últimos 30 días o el mes si tiene datos suficientes
     const racionesMes = db.racionesServidas.filter(
@@ -409,8 +413,8 @@ export function analizarRentabilidadContratos(
     let costoDirectoMes = 0;
     let costoIndirectoMes = 0;
     for (const p of prodsEval) {
-      const plato = platosMap.get(p.platoId);
-      const receta = recetasMap.get(p.platoId);
+      const plato = platosMap.get(p.platoId) || globalPlatosMap.get(p.platoId);
+      const receta = recetasMap.get(p.platoId) || globalRecetasMap.get(p.platoId);
       const { costoPlato } = plato
         ? calcularCostoPlato(plato, receta, insumosMap)
         : { costoPlato: 1850 };
@@ -547,31 +551,43 @@ export function calcularAlertasActivas(
     }
   }
 
-  // 2. Desviación de consumo > 5% y stock bajo mínimo
-  for (const ins of db.insumos) {
-    const { desviacion, alertaSupera5Pct } = calcularDesviacionConsumo(
-      ins.consumoRealMes,
-      ins.consumoTeoricoMes
-    );
-    if (alertaSupera5Pct) {
-      alertas.push({
-        id: `al-desv-${ins.id}`,
-        tipo: 'Desviación',
-        severidad: desviacion > 0.12 ? 'alta' : 'media',
-        titulo: `Desviación de consumo +${(desviacion * 100).toFixed(1)}% en ${ins.nombre}`,
-        detalle: `Real ${ins.consumoRealMes} ${ins.unidad} vs Teórico ${ins.consumoTeoricoMes} ${ins.unidad} (umbral 5%).`,
-        modulo: 'costos',
-      });
-    }
-    if (ins.stockActual <= ins.stockMinimo) {
-      alertas.push({
-        id: `al-stk-${ins.id}`,
-        tipo: 'Stock',
-        severidad: ins.stockActual < ins.stockMinimo * 0.6 ? 'alta' : 'media',
-        titulo: `Stock crítico: ${ins.nombre}`,
-        detalle: `Disponible ${ins.stockActual} ${ins.unidad} (mínimo ${ins.stockMinimo} ${ins.unidad}).`,
-        modulo: 'inventario',
-      });
+  // 2. Desviación de consumo > 5% y stock bajo mínimo (evaluando por casino si hay múltiples sedes)
+  const multiSede = db.sedes.length > 1 && Boolean(db.casinosData);
+  const fuentesInsumos = multiSede
+    ? db.sedes.map((s) => ({
+        sedeNombre: s.nombre,
+        sedeId: s.id,
+        insumos: db.casinosData?.[s.id]?.insumos || [],
+      }))
+    : [{ sedeNombre: db.sedes[0]?.nombre || '', sedeId: db.sedes[0]?.id || 'active', insumos: db.insumos }];
+
+  for (const fuente of fuentesInsumos) {
+    const prefix = multiSede ? `[${fuente.sedeNombre}] ` : '';
+    for (const ins of fuente.insumos) {
+      const { desviacion, alertaSupera5Pct } = calcularDesviacionConsumo(
+        ins.consumoRealMes,
+        ins.consumoTeoricoMes
+      );
+      if (alertaSupera5Pct) {
+        alertas.push({
+          id: `al-desv-${fuente.sedeId}-${ins.id}`,
+          tipo: 'Desviación',
+          severidad: desviacion > 0.12 ? 'alta' : 'media',
+          titulo: `${prefix}Desviación +${(desviacion * 100).toFixed(1)}% en ${ins.nombre}`,
+          detalle: `Real ${ins.consumoRealMes} ${ins.unidad} vs Teórico ${ins.consumoTeoricoMes} ${ins.unidad} (umbral 5%).`,
+          modulo: 'costos',
+        });
+      }
+      if (ins.stockActual <= ins.stockMinimo) {
+        alertas.push({
+          id: `al-stk-${fuente.sedeId}-${ins.id}`,
+          tipo: 'Stock',
+          severidad: ins.stockActual < ins.stockMinimo * 0.6 ? 'alta' : 'media',
+          titulo: `${prefix}Stock crítico: ${ins.nombre}`,
+          detalle: `Disponible ${ins.stockActual} ${ins.unidad} (mínimo ${ins.stockMinimo} ${ins.unidad}).`,
+          modulo: 'inventario',
+        });
+      }
     }
   }
 

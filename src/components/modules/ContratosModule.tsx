@@ -18,6 +18,7 @@ import {
 } from '../../services/calculations';
 import { formatCurrency, formatDateCL, formatNumber } from '../../config/currency';
 import { dataService } from '../../services/dataService';
+import { buildEmptyCasinoDb } from '../../services/casinoDb';
 import { ColumnDef, DataTable } from '../ui/DataTable';
 import { Modal } from '../ui/Modal';
 import { StatusLabel } from '../ui/StatusLabel';
@@ -442,6 +443,12 @@ export const ContratosModule: React.FC<ContratosModuleProps> = ({ db, onUpdateDb
       sedes: editingSedeId
         ? prev.sedes.map((s) => (s.id === editingSedeId ? sedeObj : s))
         : [sedeObj, ...prev.sedes],
+      casinosData: editingSedeId
+        ? prev.casinosData
+        : {
+            ...(prev.casinosData || {}),
+            [id]: prev.casinosData?.[id] || buildEmptyCasinoDb(id),
+          },
     }));
     setSedeModalOpen(false);
   };
